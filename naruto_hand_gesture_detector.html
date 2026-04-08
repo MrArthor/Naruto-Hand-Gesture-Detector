@@ -1,0 +1,573 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Share+Tech+Mono&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:transparent}
+  #app{
+    font-family:'Rajdhani',sans-serif;
+    color:var(--color-text-primary);
+    padding:1rem 0;
+    max-width:700px;
+    margin:auto;
+  }
+  #header{
+    display:flex;align-items:center;gap:12px;margin-bottom:16px;
+  }
+  .seal-badge{
+    background:#1a0a00;
+    border:1.5px solid #e85d00;
+    border-radius:8px;
+    padding:4px 14px;
+    font-size:11px;
+    font-family:'Share Tech Mono',monospace;
+    color:#e85d00;
+    letter-spacing:2px;
+    text-transform:uppercase;
+  }
+  h1{font-size:22px;font-weight:700;color:var(--color-text-primary);letter-spacing:1px;}
+  #cam-wrap{
+    position:relative;
+    border-radius:12px;
+    overflow:hidden;
+    border:1.5px solid var(--color-border-secondary);
+    background:#000;
+    aspect-ratio:4/3;
+    max-height:360px;
+  }
+  #cam-wrap video,#cam-wrap canvas{
+    position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;
+  }
+  #overlay-canvas{pointer-events:none;}
+  #status-bar{
+    position:absolute;bottom:0;left:0;right:0;
+    background:rgba(0,0,0,0.7);
+    padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  #gesture-name{
+    font-size:20px;font-weight:700;color:#ff6b00;letter-spacing:2px;
+    font-family:'Rajdhani',sans-serif;
+    text-shadow:0 0 8px #ff6b0088;
+    transition:all 0.3s;
+  }
+  #confidence{
+    font-size:12px;color:#aaa;
+    font-family:'Share Tech Mono',monospace;
+  }
+  #controls{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;}
+  button{
+    background:transparent;
+    border:1px solid var(--color-border-secondary);
+    border-radius:8px;
+    padding:7px 16px;
+    font-family:'Rajdhani',sans-serif;
+    font-size:14px;font-weight:600;
+    color:var(--color-text-primary);
+    cursor:pointer;
+    transition:all 0.2s;
+  }
+  button:hover{background:var(--color-background-secondary);}
+  button.active{border-color:#e85d00;color:#e85d00;}
+  #seals-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(110px,1fr));
+    gap:8px;
+    margin-top:12px;
+  }
+  .seal-card{
+    background:var(--color-background-secondary);
+    border:1px solid var(--color-border-tertiary);
+    border-radius:8px;
+    padding:10px 8px;
+    text-align:center;
+    transition:all 0.3s;
+    cursor:default;
+  }
+  .seal-card.detected{
+    border-color:#e85d00;
+    background:rgba(232,93,0,0.1);
+    box-shadow:0 0 8px rgba(232,93,0,0.3);
+  }
+  .seal-icon{font-size:22px;margin-bottom:4px;}
+  .seal-label{font-size:12px;font-weight:600;color:var(--color-text-secondary);letter-spacing:1px;}
+  .seal-jp{font-size:10px;color:var(--color-text-tertiary);font-family:'Share Tech Mono',monospace;}
+  #msg{
+    font-size:13px;color:var(--color-text-secondary);
+    text-align:center;padding:40px 20px;
+    font-family:'Share Tech Mono',monospace;
+  }
+  #start-btn{
+    display:block;margin:12px auto;
+    padding:10px 32px;
+    border:1.5px solid #e85d00;
+    color:#e85d00;
+    font-size:16px;font-weight:700;letter-spacing:2px;
+  }
+  #start-btn:hover{background:rgba(232,93,0,0.15);}
+  .landmark-dot{border-radius:50%;}
+  #debug-info{
+    font-family:'Share Tech Mono',monospace;
+    font-size:11px;
+    color:var(--color-text-tertiary);
+    margin-top:8px;
+    min-height:16px;
+  }
+</style>
+
+<div id="app">
+  <div id="header">
+    <span class="seal-badge">MediaPipe Hands</span>
+    <h1>Naruto Jutsu Detector</h1>
+  </div>
+
+  <div id="cam-wrap">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="overlay-canvas"></canvas>
+    <div id="status-bar">
+      <div id="gesture-name">— STANDBY —</div>
+      <div id="confidence">Confidence: —</div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="start-btn" onclick="startCamera()">START CAMERA</button>
+    <button id="mirror-btn" onclick="toggleMirror()" style="display:none">Mirror: ON</button>
+  </div>
+
+  <div id="debug-info"></div>
+
+  <div id="seals-grid">
+    <div class="seal-card" id="card-rat">
+      <div class="seal-icon">🐀</div>
+      <div class="seal-label">RAT / NE</div>
+      <div class="seal-jp">子</div>
+    </div>
+    <div class="seal-card" id="card-ox">
+      <div class="seal-icon">🐂</div>
+      <div class="seal-label">OX / USHI</div>
+      <div class="seal-jp">丑</div>
+    </div>
+    <div class="seal-card" id="card-tiger">
+      <div class="seal-icon">🐅</div>
+      <div class="seal-label">TIGER / TORA</div>
+      <div class="seal-jp">寅</div>
+    </div>
+    <div class="seal-card" id="card-hare">
+      <div class="seal-icon">🐇</div>
+      <div class="seal-label">HARE / U</div>
+      <div class="seal-jp">卯</div>
+    </div>
+    <div class="seal-card" id="card-dragon">
+      <div class="seal-icon">🐉</div>
+      <div class="seal-label">DRAGON / TATSU</div>
+      <div class="seal-jp">辰</div>
+    </div>
+    <div class="seal-card" id="card-snake">
+      <div class="seal-icon">🐍</div>
+      <div class="seal-label">SNAKE / MI</div>
+      <div class="seal-jp">巳</div>
+    </div>
+    <div class="seal-card" id="card-horse">
+      <div class="seal-icon">🐴</div>
+      <div class="seal-label">HORSE / UMA</div>
+      <div class="seal-jp">午</div>
+    </div>
+    <div class="seal-card" id="card-ram">
+      <div class="seal-icon">🐏</div>
+      <div class="seal-label">RAM / HITSUJI</div>
+      <div class="seal-jp">未</div>
+    </div>
+    <div class="seal-card" id="card-monkey">
+      <div class="seal-icon">🐒</div>
+      <div class="seal-label">MONKEY / SARU</div>
+      <div class="seal-jp">申</div>
+    </div>
+    <div class="seal-card" id="card-bird">
+      <div class="seal-icon">🐦</div>
+      <div class="seal-label">BIRD / TORI</div>
+      <div class="seal-jp">酉</div>
+    </div>
+    <div class="seal-card" id="card-dog">
+      <div class="seal-icon">🐕</div>
+      <div class="seal-label">DOG / INU</div>
+      <div class="seal-jp">戌</div>
+    </div>
+    <div class="seal-card" id="card-boar">
+      <div class="seal-icon">🐗</div>
+      <div class="seal-label">BOAR / I</div>
+      <div class="seal-jp">亥</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('overlay-canvas');
+const ctx = canvas.getContext('2d');
+const gestureName = document.getElementById('gesture-name');
+const confidenceEl = document.getElementById('confidence');
+const debugEl = document.getElementById('debug-info');
+
+let isMirror = true;
+let handsModel = null;
+let cameraRunning = false;
+let lastGesture = '';
+let gestureHistory = []; // Temporal smoothing buffer
+let confidentGestureFrames = 0; // Confidence counter
+const CONFIDENCE_THRESHOLD_FRAMES = 3; // Require 3 frames for confidence
+const HISTORY_SIZE = 5; // Number of frames to average
+
+const SEALS = {
+  'RAT': { card: 'card-rat', desc: 'RAT SEAL', fingers: 'both_index_point' },
+  'OX': { card: 'card-ox', desc: 'OX SEAL' },
+  'TIGER': { card: 'card-tiger', desc: 'TIGER SEAL' },
+  'HARE': { card: 'card-hare', desc: 'HARE SEAL' },
+  'DRAGON': { card: 'card-dragon', desc: 'DRAGON SEAL' },
+  'SNAKE': { card: 'card-snake', desc: 'SNAKE SEAL' },
+  'HORSE': { card: 'card-horse', desc: 'HORSE SEAL' },
+  'RAM': { card: 'card-ram', desc: 'RAM SEAL' },
+  'MONKEY': { card: 'card-monkey', desc: 'MONKEY SEAL' },
+  'BIRD': { card: 'card-bird', desc: 'BIRD SEAL' },
+  'DOG': { card: 'card-dog', desc: 'DOG SEAL' },
+  'BOAR': { card: 'card-boar', desc: 'BOAR SEAL' },
+};
+
+// Advanced distance calculation with 3D support
+function dist(a, b) {
+  return Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2);
+}
+
+// Calculate hand size for adaptive thresholds
+function getHandSize(lm) {
+  const wristtoMiddle = dist(lm[0], lm[9]);
+  const wristtoIndex = dist(lm[0], lm[5]);
+  return (wristtoMiddle + wristtoIndex) / 2;
+}
+
+// Detect if finger is extended using combined metrics
+function fingerExtended(lm, tip, pipIdx, mcpIdx, handSize) {
+  const pip = lm[pipIdx];
+  const mcp = lm[mcpIdx];
+  const tipPoint = lm[tip];
+  
+  // Check if tip is above PIP joint (y-axis)
+  const yThreshold = handSize * 0.04; // Adaptive threshold
+  const yExtended = tipPoint.y < pip.y - yThreshold;
+  
+  // Check distance from finger base (MCP to tip should be > MCP to PIP when extended)
+  const mcpToTip = dist(mcp, tipPoint);
+  const mcpToPip = dist(mcp, pip);
+  const distExtended = mcpToTip > mcpToPip * 0.85;
+  
+  return yExtended && distExtended;
+}
+
+// Detect if finger is curled
+function fingerCurled(lm, tip, pipIdx, handSize) {
+  const pip = lm[pipIdx];
+  const tipPoint = lm[tip];
+  const yThreshold = handSize * 0.02;
+  return tipPoint.y > pip.y - yThreshold;
+}
+
+// Advanced thumb detection using hand geometry
+function thumbExtended(lm, handSize) {
+  const thumb = dist(lm[4], lm[2]);
+  const expectedSpread = handSize * 0.12;
+  return thumb > expectedSpread;
+}
+
+// Improved finger detection with adaptive thresholds
+function fingersUp(lm) {
+  const handSize = getHandSize(lm);
+  
+  return {
+    thumb: thumbExtended(lm, handSize),
+    index: fingerExtended(lm, 8, 6, 5, handSize), // TIP, PIP, MCP
+    middle: fingerExtended(lm, 12, 10, 9, handSize),
+    ring: fingerExtended(lm, 16, 14, 13, handSize),
+    pinky: fingerExtended(lm, 20, 18, 17, handSize),
+  };
+}
+
+// Calculate hand orientation (palm direction)
+function getHandOrientation(lm) {
+  const wrist = lm[0];
+  const palm = {
+    x: (lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 4,
+    y: (lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 4,
+    z: (lm[5].z + lm[9].z + lm[13].z + lm[17].z) / 4
+  };
+  
+  return {
+    dx: palm.x - wrist.x,
+    dy: palm.y - wrist.y,
+    dz: palm.z - wrist.z
+  };
+}
+
+// Calculate hand shape compactness
+function getHandCompactness(lm) {
+  const handSize = getHandSize(lm);
+  let totalDist = 0;
+  let count = 0;
+  
+  for (let i = 1; i < lm.length; i++) {
+    totalDist += dist(lm[0], lm[i]);
+    count++;
+  }
+  
+  return totalDist / count / handSize;
+}
+
+// Enhanced pose quality scoring
+function getPoseQuality(lm) {
+  const orientation = getHandOrientation(lm);
+  const orientationMagnitude = Math.sqrt(orientation.dx**2 + orientation.dy**2 + orientation.dz**2);
+  
+  // Penalize extreme z-coordinates (hand too close or far)
+  const zVariance = Math.max(...lm.map(p => p.z)) - Math.min(...lm.map(p => p.z));
+  const zPenalty = Math.min(1, zVariance / 0.3);
+  
+  // Higher orientation magnitude = more confident pose
+  const orientationScore = Math.min(1, orientationMagnitude);
+  
+  return (orientationScore * 0.6 + (1 - zPenalty) * 0.4);
+}
+
+function classifyOneHand(lm) {
+  const f = fingersUp(lm);
+  const poseQuality = getPoseQuality(lm);
+  const compactness = getHandCompactness(lm);
+  
+  const allCurled = !f.index && !f.middle && !f.ring && !f.pinky;
+  const allExtended = f.index && f.middle && f.ring && f.pinky;
+  const indexOnly = f.index && !f.middle && !f.ring && !f.pinky;
+  const indexMiddle = f.index && f.middle && !f.ring && !f.pinky;
+  const pinkyIndex = f.index && !f.middle && !f.ring && f.pinky;
+  const middleRingPinky = !f.index && f.middle && f.ring && f.pinky;
+
+  // Enhanced pose detection with quality scoring
+  const confidenceBoost = poseQuality > 0.6 ? 1.15 : 0.85;
+  
+  if (allCurled && !f.thumb) return {gesture: 'fist', confidence: poseQuality * confidenceBoost};
+  if (allCurled && f.thumb) return {gesture: 'thumbs_up', confidence: poseQuality * confidenceBoost};
+  if (indexOnly) return {gesture: 'point', confidence: poseQuality * confidenceBoost};
+  if (indexMiddle) return {gesture: 'peace', confidence: poseQuality * confidenceBoost};
+  if (pinkyIndex) return {gesture: 'rock', confidence: poseQuality * confidenceBoost};
+  if (allExtended) return {gesture: 'open', confidence: poseQuality * confidenceBoost};
+  if (middleRingPinky && !f.index) return {gesture: 'three', confidence: poseQuality * confidenceBoost};
+  
+  return {gesture: 'other', confidence: poseQuality * 0.4};
+}
+
+function classifyTwoHands(h1, h2, l1, l2) {
+  if (!h1 && !h2) return null;
+  
+  if (!h1 || !h2) {
+    if (h1 || h2) {
+      const s = h1 || h2;
+      const result = classifyOneHand(s);
+      const g = result.gesture;
+      let baseConf = result.confidence;
+      
+      if (g === 'point') return {seal:'HORSE', conf: baseConf * 0.85};
+      if (g === 'open') return {seal:'BIRD', conf: baseConf * 0.8};
+      if (g === 'fist') return {seal:'RAT', conf: baseConf * 0.75};
+    }
+    return null;
+  }
+
+  const r1 = classifyOneHand(h1);
+  const r2 = classifyOneHand(h2);
+  const g1 = r1.gesture;
+  const g2 = r2.gesture;
+  const c1 = r1.confidence;
+  const c2 = r2.confidence;
+  
+  // Average confidence of both hands
+  const avgConf = (c1 + c2) / 2;
+
+  // Seal matching with improved confidence calculation
+  if (g1 === 'fist' && g2 === 'fist') return {seal:'RAT', conf: Math.min(1, avgConf * 1.0)};
+  if ((g1 === 'fist' && g2 === 'thumbs_up') || (g2 === 'fist' && g1 === 'thumbs_up')) return {seal:'OX', conf: Math.min(1, avgConf * 0.95)};
+  if (g1 === 'thumbs_up' && g2 === 'thumbs_up') return {seal:'TIGER', conf: Math.min(1, avgConf * 1.0)};
+  if (g1 === 'peace' && g2 === 'fist') return {seal:'HARE', conf: Math.min(1, avgConf * 0.93)};
+  if (g1 === 'fist' && g2 === 'peace') return {seal:'HARE', conf: Math.min(1, avgConf * 0.93)};
+  if (g1 === 'peace' && g2 === 'peace') return {seal:'DRAGON', conf: Math.min(1, avgConf * 0.98)};
+  if (g1 === 'open' && g2 === 'fist') return {seal:'SNAKE', conf: Math.min(1, avgConf * 0.91)};
+  if (g1 === 'fist' && g2 === 'open') return {seal:'SNAKE', conf: Math.min(1, avgConf * 0.91)};
+  if (g1 === 'point' && g2 === 'point') return {seal:'HORSE', conf: Math.min(1, avgConf * 0.98)};
+  if ((g1 === 'point' && g2 === 'open') || (g1 === 'open' && g2 === 'point')) return {seal:'RAM', conf: Math.min(1, avgConf * 0.89)};
+  if (g1 === 'rock' && g2 === 'rock') return {seal:'MONKEY', conf: Math.min(1, avgConf * 0.96)};
+  if (g1 === 'open' && g2 === 'open') return {seal:'BIRD', conf: Math.min(1, avgConf * 0.95)};
+  if ((g1 === 'rock' && g2 === 'fist') || (g1 === 'fist' && g2 === 'rock')) return {seal:'DOG', conf: Math.min(1, avgConf * 0.92)};
+  if ((g1 === 'rock' && g2 === 'open') || (g1 === 'open' && g2 === 'rock')) return {seal:'BOAR', conf: Math.min(1, avgConf * 0.90)};
+
+  return {seal:'UNKNOWN', conf: avgConf * 0.3};
+}
+
+// Temporal smoothing - detects consistent gestures across frames
+function updateGestureHistory(result) {
+  gestureHistory.push(result);
+  if (gestureHistory.length > HISTORY_SIZE) {
+    gestureHistory.shift();
+  }
+  
+  if (!result || result.seal === 'UNKNOWN') {
+    confidentGestureFrames = 0;
+    return null;
+  }
+  
+  // Check if current gesture matches most recent detections
+  const recentSame = gestureHistory.slice(-CONFIDENCE_THRESHOLD_FRAMES)
+    .filter(r => r && r.seal === result.seal)
+    .length >= CONFIDENCE_THRESHOLD_FRAMES;
+  
+  if (recentSame) {
+    confidentGestureFrames = Math.min(confidentGestureFrames + 1, CONFIDENCE_THRESHOLD_FRAMES);
+  } else {
+    confidentGestureFrames = Math.max(0, confidentGestureFrames - 1);
+  }
+  
+  // Boost confidence for stable detections
+  if (confidentGestureFrames >= CONFIDENCE_THRESHOLD_FRAMES) {
+    return {seal: result.seal, conf: Math.min(1, result.conf * 1.1)};
+  }
+  
+  return result;
+}
+
+function clearAllCards() {
+  document.querySelectorAll('.seal-card').forEach(c => c.classList.remove('detected'));
+}
+function highlightCard(sealName) {
+  clearAllCards();
+  const info = SEALS[sealName];
+  if (info) {
+    const card = document.getElementById(info.card);
+    if (card) card.classList.add('detected');
+  }
+}
+
+function onResults(results) {
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const hands = results.multiHandLandmarks || [];
+  const classes = results.multiHandedness || [];
+
+  if (isMirror) {
+    ctx.save();
+    ctx.scale(-1, 1);
+    ctx.translate(-canvas.width, 0);
+  }
+
+  // Draw hand landmarks with improved visualization
+  hands.forEach((lm, i) => {
+    drawConnectors(ctx, lm, HAND_CONNECTIONS, {color:'rgba(255,107,0,0.6)', lineWidth:2});
+    drawLandmarks(ctx, lm, {color:'#ff6b00', fillColor:'rgba(255,107,0,0.3)', lineWidth:1, radius:4});
+    
+    // Draw finger circles with different colors for extended/curled
+    const f = fingersUp(lm);
+    const fingerIndices = [8, 12, 16, 20]; // Index, Middle, Ring, Pinky
+    const fingerNames = [f.index, f.middle, f.ring, f.pinky];
+    
+    fingerIndices.forEach((idx, j) => {
+      const tipPoint = lm[idx];
+      const isExtended = fingerNames[j];
+      ctx.fillStyle = isExtended ? 'rgba(76,175,80,0.6)' : 'rgba(244,67,54,0.6)';
+      ctx.beginPath();
+      ctx.arc(tipPoint.x * canvas.width, tipPoint.y * canvas.height, 6, 0, 2 * Math.PI);
+      ctx.fill();
+    });
+  });
+
+  if (isMirror) ctx.restore();
+
+  let h1 = hands[0] || null;
+  let h2 = hands[1] || null;
+
+  const result = classifyTwoHands(h1, h2);
+  const smoothedResult = updateGestureHistory(result);
+  
+  if (smoothedResult && smoothedResult.seal !== 'UNKNOWN') {
+    const pct = Math.round(smoothedResult.conf * 100);
+    gestureName.textContent = smoothedResult.seal + ' SEAL';
+    confidenceEl.textContent = 'Confidence: ' + pct + '%';
+    highlightCard(smoothedResult.seal);
+    lastGesture = smoothedResult.seal;
+    
+    const g1 = h1 ? classifyOneHand(h1).gesture : '-';
+    const g2 = h2 ? classifyOneHand(h2).gesture : '-';
+    const stability = (confidentGestureFrames / CONFIDENCE_THRESHOLD_FRAMES * 100).toFixed(0);
+    debugEl.textContent = `Hands: ${hands.length} | g1: ${g1} | g2: ${g2} | Stability: ${stability}%`;
+  } else if (hands.length === 0) {
+    gestureName.textContent = '— NO HANDS —';
+    confidenceEl.textContent = 'Confidence: —';
+    clearAllCards();
+    debugEl.textContent = 'No hands detected';
+  } else {
+    gestureName.textContent = '— UNRECOGNIZED —';
+    confidenceEl.textContent = 'Try a known seal';
+    clearAllCards();
+    
+    const g1 = h1 ? classifyOneHand(h1).gesture : '-';
+    const g2 = h2 ? classifyOneHand(h2).gesture : '-';
+    debugEl.textContent = `Hands: ${hands.length} | g1: ${g1} | g2: ${g2} | (Needs consistent pose)`;
+  }
+}
+
+async function startCamera() {
+  document.getElementById('start-btn').style.display = 'none';
+  document.getElementById('mirror-btn').style.display = 'inline-block';
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video: {width:640,height:480,facingMode:'user'}});
+    video.srcObject = stream;
+    await new Promise(r => video.onloadedmetadata = r);
+    video.play();
+    gestureName.textContent = '— LOADING MODEL —';
+
+    const hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5, // Lowered for better detection sensitivity
+      minTrackingConfidence: 0.5,  // Improved tracking across frames
+      staticImageMode: false        // Process video frames efficiently
+    });
+    hands.onResults(onResults);
+    handsModel = hands;
+
+    const processFrame = async () => {
+      if (video.readyState >= 2) {
+        await hands.send({image: video});
+      }
+      requestAnimationFrame(processFrame);
+    };
+    processFrame();
+    gestureName.textContent = '— SHOW A SEAL —';
+
+  } catch(e) {
+    gestureName.textContent = 'Camera denied';
+    debugEl.textContent = e.message;
+    document.getElementById('start-btn').style.display = 'block';
+    document.getElementById('mirror-btn').style.display = 'none';
+  }
+}
+
+function toggleMirror() {
+  isMirror = !isMirror;
+  video.style.transform = isMirror ? 'scaleX(-1)' : '';
+  document.getElementById('mirror-btn').textContent = 'Mirror: ' + (isMirror ? 'ON' : 'OFF');
+  document.getElementById('mirror-btn').className = isMirror ? 'active' : '';
+}
+
+video.style.transform = 'scaleX(-1)';
+</script>
